@@ -568,6 +568,13 @@ typedef SWIFT_ENUM(NSInteger, NetworkAPI, open) {
   NetworkAPIDeviceLogUpload = 84,
   NetworkAPICreateUploadURL = 85,
   NetworkAPISubmitFeedback = 86,
+  NetworkAPIGetDeviceSettingsConfiguration = 87,
+/// 配网设备二维码（C11）检查，不产生绑定副作用。
+  NetworkAPICheckQRCodeDevice = 88,
+/// 工厂配对码（C13）检查，不产生绑定副作用。
+  NetworkAPICheckFactoryPairingCode = 89,
+/// 跳过 Wi-Fi 的 C12 绑定接口。
+  NetworkAPIDirectConnDevice = 90,
 };
 
 SWIFT_CLASS("_TtC11CLDSmartSDK11NetworkCore")

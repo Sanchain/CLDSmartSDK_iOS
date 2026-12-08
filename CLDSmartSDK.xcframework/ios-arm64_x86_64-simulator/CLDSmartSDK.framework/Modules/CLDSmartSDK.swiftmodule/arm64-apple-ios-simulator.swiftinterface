@@ -7,18 +7,22 @@ import AgoraRtcKit
 @_exported import CLDSmartSDK
 import CocoaMQTT
 import CommonCrypto
+import CoreFoundation
 import CoreMedia
 import CryptoKit
 import Darwin
 import Foundation
 import Metal
 import MetalKit
+import ObjectiveC
 import Swift
 import UIKit
 import VLink
 import _Concurrency
 import _StringProcessing
 import _SwiftConcurrencyShims
+import os.log
+import os
 public enum CLDLockCalibrationEntryType : Swift.UInt8, Swift.CaseIterable {
   case handle
   case keyed
@@ -59,6 +63,8 @@ public struct CLDLockCalibrationProfile : Swift.Equatable {
   public let supportsFinalStatus: Swift.Bool
   public init(identifier: Swift.String, supportsAutomaticCalibration: Swift.Bool = true, requiresEntryTypeSelection: Swift.Bool = true, supportsFinalStatus: Swift.Bool = true)
   public static let standard: CLDSmartSDK.CLDLockCalibrationProfile
+  public static let tf100ThreeStep: CLDSmartSDK.CLDLockCalibrationProfile
+  public static let tf100: CLDSmartSDK.CLDLockCalibrationProfile
   public static func == (a: CLDSmartSDK.CLDLockCalibrationProfile, b: CLDSmartSDK.CLDLockCalibrationProfile) -> Swift.Bool
 }
 public struct CLDLockCalibrationConfiguration : Swift.Equatable {
@@ -136,6 +142,60 @@ public enum CLDLockCalibrationEvent : Swift.Equatable {
   case disconnected
   public static func == (a: CLDSmartSDK.CLDLockCalibrationEvent, b: CLDSmartSDK.CLDLockCalibrationEvent) -> Swift.Bool
 }
+public enum CLDTF100AutoCalibrationStage : Swift.String, Swift.Equatable {
+  case ready
+  case waitingForFirstResult
+  case stepTwo
+  case waitingForSecondResult
+  case stepThree
+  case completing
+  case completed
+  case failed
+  case cancelled
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.String)
+  #endif
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public enum CLDTF100AutoCalibrationError : Swift.Error, Swift.Equatable, Foundation.LocalizedError {
+  case bluetoothNotReady
+  case lowPower
+  case timeout(step: Swift.Int)
+  case rejected(code: Swift.UInt8)
+  case invalidResponse
+  case disconnected
+  case userRejected
+  case invalidState(expected: Swift.String, actual: CLDSmartSDK.CLDTF100AutoCalibrationStage)
+  case cancelled
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var errorDescription: Swift.String? {
+    get
+  }
+  #endif
+  public static func == (a: CLDSmartSDK.CLDTF100AutoCalibrationError, b: CLDSmartSDK.CLDTF100AutoCalibrationError) -> Swift.Bool
+}
+public enum CLDTF100AutoCalibrationEvent : Swift.Equatable {
+  case stageChanged(CLDSmartSDK.CLDTF100AutoCalibrationStage)
+  case countdown(remaining: Swift.Int)
+  case completed
+  case failed(CLDSmartSDK.CLDTF100AutoCalibrationError)
+  case disconnected
+  public static func == (a: CLDSmartSDK.CLDTF100AutoCalibrationEvent, b: CLDSmartSDK.CLDTF100AutoCalibrationEvent) -> Swift.Bool
+}
+public protocol CLDTF100AutoCalibrationSessionDelegate : AnyObject {
+  func tf100AutoCalibrationSession(_ session: CLDSmartSDK.CLDTF100AutoCalibrationSession, didReceive event: CLDSmartSDK.CLDTF100AutoCalibrationEvent)
+  #if compiler(>=5.3) && $NonescapableTypes
+  func tf100AutoCalibrationSession(_ session: CLDSmartSDK.CLDTF100AutoCalibrationSession, didSyncCloudWithCode code: Swift.Int, message: Swift.String?)
+  #endif
+}
+extension CLDSmartSDK.CLDTF100AutoCalibrationSessionDelegate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func tf100AutoCalibrationSession(_ session: CLDSmartSDK.CLDTF100AutoCalibrationSession, didSyncCloudWithCode code: Swift.Int, message: Swift.String?)
+  #endif
+}
 public protocol CLDLockCalibrationSessionDelegate : AnyObject {
   func lockCalibrationSession(_ session: CLDSmartSDK.CLDLockCalibrationSession, didReceive event: CLDSmartSDK.CLDLockCalibrationEvent)
 }
@@ -183,6 +243,36 @@ final public class CLDLockCalibrationSession {
   #endif
   #if compiler(>=5.3) && $NonescapableTypes
   final public func fetchFinalStatus(completion: @escaping (Swift.Result<CLDSmartSDK.CLDLockCalibrationResult, CLDSmartSDK.CLDLockCalibrationError>) -> Swift.Void)
+  #endif
+  final public func invalidate()
+}
+@_hasMissingDesignatedInitializers final public class CLDTF100AutoCalibrationSession {
+  weak final public var delegate: (any CLDSmartSDK.CLDTF100AutoCalibrationSessionDelegate)?
+  final public var stage: CLDSmartSDK.CLDTF100AutoCalibrationStage {
+    get
+  }
+  final public let stepTwoTimeout: Foundation.TimeInterval
+  #if compiler(>=5.3) && $NonescapableTypes
+  convenience public init(engine: CLDSmartSDK.CldSmartEngine = .shared, device: CLDSmartSDK.CLDDevice? = nil, commandTimeout: Foundation.TimeInterval = 5, stepTwoTimeout: Foundation.TimeInterval = 30)
+  #endif
+  @objc deinit
+  #if compiler(>=5.3) && $NonescapableTypes
+  final public func begin(completion: @escaping (Swift.Result<Swift.Void, CLDSmartSDK.CLDTF100AutoCalibrationError>) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  final public func startStepTwo(completion: @escaping (Swift.Result<Swift.Void, CLDSmartSDK.CLDTF100AutoCalibrationError>) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  final public func confirmLocked(completion: @escaping (Swift.Result<Swift.Void, CLDSmartSDK.CLDTF100AutoCalibrationError>) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  final public func rejectLockedState(completion: ((Swift.Result<Swift.Void, CLDSmartSDK.CLDTF100AutoCalibrationError>) -> Swift.Void)? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  final public func retryFromFirst(completion: @escaping (Swift.Result<Swift.Void, CLDSmartSDK.CLDTF100AutoCalibrationError>) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  final public func cancel(completion: ((Swift.Result<Swift.Void, CLDSmartSDK.CLDTF100AutoCalibrationError>) -> Swift.Void)? = nil)
   #endif
   final public func invalidate()
 }
@@ -415,6 +505,7 @@ extension CLDSmartSDK.CldSmartEngine {
   public func addDigitsPassword(vid: Swift.String, password: CLDSmartSDK.CLDPassword, isBLE: Swift.Bool, completion: @escaping (Swift.Bool, Swift.Int, Swift.String?) -> Swift.Void)
   #endif
   public func addDigitsPasswordWithResult(vid: Swift.String, password: CLDSmartSDK.CLDPassword, isBLE: Swift.Bool, completion: @escaping (CLDSmartSDK.CLDAddPasswordResult) -> Swift.Void)
+  public func addDigitsPasswordWithResult(device: CLDSmartSDK.CLDDevice, password: CLDSmartSDK.CLDPassword, isBLE: Swift.Bool, completion: @escaping (CLDSmartSDK.CLDAddPasswordResult) -> Swift.Void)
   public func addKeyInput(vid: Swift.String, password: CLDSmartSDK.CLDPassword, isBLE: Swift.Bool, timeout: Swift.Int = 20, completion: @escaping (Swift.Int, CLDSmartSDK.CLDInputKeyState) -> Swift.Void)
   #if compiler(>=5.3) && $NonescapableTypes
   public func breakKeyInput(vid: Swift.String, keyType: CLDSmartSDK.CLDInputKeyType, isBLE: Swift.Bool, completion: CLDSmartSDK.CLDBoolBlock? = nil)
@@ -429,9 +520,18 @@ extension CLDSmartSDK.CldSmartEngine {
   public func unbindWiFiAccessory(vid: Swift.String, linkVids: [Swift.String], completion: @escaping CLDSmartSDK.CLDBoolBlock)
   public func unbindBLEAcessory(vid: Swift.String, linkVid: Swift.String, mac: Swift.String, secret: Swift.String, completion: @escaping CLDSmartSDK.CLDBoolBlock)
   #if compiler(>=5.3) && $NonescapableTypes
-  public func upgradeDevice(vid: Swift.String, timeout: Swift.Int = 20, completion: @escaping (Swift.Int, CLDSmartSDK.CLDWiFiOTAUpgradeStatus, Swift.Int?, Swift.String?) -> Swift.Void)
+  public func upgradeDevice(vid: Swift.String, completion: @escaping (Swift.Int, CLDSmartSDK.CLDWiFiOTAUpgradeStatus, Swift.Int?, Swift.String?) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func upgradeDevice(vid: Swift.String, target: CLDSmartSDK.CLDWiFiOTATarget, onReconnect: ((Foundation.UUID) -> Swift.Void)? = nil, completion: @escaping (Swift.Int, CLDSmartSDK.CLDWiFiOTAUpgradeStatus, Swift.Int?, Swift.String?) -> Swift.Void) -> Foundation.UUID
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func upgradeDevice(vid: Swift.String, timeout: Swift.Int, completion: @escaping (Swift.Int, CLDSmartSDK.CLDWiFiOTAUpgradeStatus, Swift.Int?, Swift.String?) -> Swift.Void)
   #endif
   public func cancelDownloadOTA(vid: Swift.String, status: CLDSmartSDK.CLDWiFiOTAUpgradeStatus, completion: @escaping CLDSmartSDK.CLDBoolBlock)
+  public func cancelDownloadOTA(vid: Swift.String, completion: @escaping CLDSmartSDK.CLDBoolBlock)
+  public func releaseWiFiOTA(_ id: Foundation.UUID)
   public func updateOTAState(vid: Swift.String, product: Swift.String, status: Swift.Int, completion: @escaping CLDSmartSDK.CLDBoolBlock)
   public func updateBleOpenFunctionInfo(vid: Swift.String, product: Swift.String, keys: [CLDSmartSDK.CLDPassword], completion: @escaping CLDSmartSDK.CLDBoolBlock)
   public func updateSingleEvent(vid: Swift.String, product: Swift.String, cmd: Swift.Int, info: [Swift.String : Any], completion: @escaping CLDSmartSDK.CLDBoolBlock)
@@ -613,6 +713,364 @@ extension CLDSmartSDK.CldSmartEngine {
     get
   }
 }
+public enum CLDCustomSettingsEntry {
+  case controlPanel
+  case deviceSettings
+  public static func == (a: CLDSmartSDK.CLDCustomSettingsEntry, b: CLDSmartSDK.CLDCustomSettingsEntry) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public enum CLDCustomSettingsComponent : Swift.Int, Swift.Hashable {
+  case matter
+  case uwb
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.Int)
+  #endif
+  public typealias RawValue = Swift.Int
+  public var rawValue: Swift.Int {
+    get
+  }
+}
+extension CLDSmartSDK.CLDDevice {
+  public var customConfiguredSettingsComponents: Swift.Set<CLDSmartSDK.CLDCustomSettingsComponent> {
+    get
+  }
+}
+public struct CLDCustomSettingsCapabilities {
+  public let vid: Swift.String
+  public let configuredComponents: Swift.Set<CLDSmartSDK.CLDCustomSettingsComponent>
+  public var supportsMatter: Swift.Bool {
+    get
+  }
+  public var canWriteMatter: Swift.Bool {
+    get
+  }
+  public var supportsMatterPairingCode: Swift.Bool {
+    get
+  }
+  public var uwbFields: Swift.Set<CLDSmartSDK.CLDUWBSettingField> {
+    get
+  }
+  public var writableUWBFields: Swift.Set<CLDSmartSDK.CLDUWBSettingField> {
+    get
+  }
+  public var supportsUWB: Swift.Bool {
+    get
+  }
+}
+public struct CLDMatterSettings : Swift.Equatable {
+  public let isPairingEnabled: Swift.Bool
+  public static func == (a: CLDSmartSDK.CLDMatterSettings, b: CLDSmartSDK.CLDMatterSettings) -> Swift.Bool
+}
+public struct CLDMatterPairingCode : Swift.Equatable {
+  public let manualCode: Swift.String?
+  public let qrPayload: Swift.String?
+  public static func == (a: CLDSmartSDK.CLDMatterPairingCode, b: CLDSmartSDK.CLDMatterPairingCode) -> Swift.Bool
+}
+public enum CLDUWBSettingField : Swift.String, Swift.CaseIterable, Swift.Hashable {
+  case approachDirection
+  case unlockDistance
+  case sensingTime
+  case wakeDistance
+  case blindAssist
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.String)
+  #endif
+  public typealias AllCases = [CLDSmartSDK.CLDUWBSettingField]
+  public typealias RawValue = Swift.String
+  nonisolated public static var allCases: [CLDSmartSDK.CLDUWBSettingField] {
+    get
+  }
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct CLDUWBApproachDirection : Swift.Equatable {
+  public let front: Swift.Bool
+  public let left: Swift.Bool
+  public let right: Swift.Bool
+  public static func == (a: CLDSmartSDK.CLDUWBApproachDirection, b: CLDSmartSDK.CLDUWBApproachDirection) -> Swift.Bool
+}
+public enum CLDUWBSettingValue : Swift.Equatable {
+  case approachDirection(CLDSmartSDK.CLDUWBApproachDirection)
+  case unlockDistance(Swift.Int)
+  case sensingTime(Swift.Int)
+  case wakeDistance(enabled: Swift.Bool, level: Swift.Int)
+  case blindAssist(enabled: Swift.Bool, level: Swift.Int)
+  public static func == (a: CLDSmartSDK.CLDUWBSettingValue, b: CLDSmartSDK.CLDUWBSettingValue) -> Swift.Bool
+}
+public enum CLDUWBSettingUpdate {
+  case approachDirection(left: Swift.Bool, right: Swift.Bool)
+  case unlockDistance(Swift.Int)
+  case sensingTime(Swift.Int)
+  case wakeDistance(enabled: Swift.Bool, level: Swift.Int)
+  case blindAssist(enabled: Swift.Bool, level: Swift.Int)
+}
+public struct CLDUWBOption : Swift.Equatable {
+  public let value: Swift.Int
+  public let label: Swift.String
+  public static func == (a: CLDSmartSDK.CLDUWBOption, b: CLDSmartSDK.CLDUWBOption) -> Swift.Bool
+}
+public struct CLDUWBValueDefinition : Swift.Equatable {
+  public let options: [CLDSmartSDK.CLDUWBOption]
+  public let minimum: Swift.Int?
+  public let maximum: Swift.Int?
+  public let step: Swift.Int?
+  public let unit: Swift.String?
+  public func contains(_ value: Swift.Int) -> Swift.Bool
+  public static func == (a: CLDSmartSDK.CLDUWBValueDefinition, b: CLDSmartSDK.CLDUWBValueDefinition) -> Swift.Bool
+}
+public struct CLDUWBSetting : Swift.Equatable {
+  public let value: CLDSmartSDK.CLDUWBSettingValue
+  public let definition: CLDSmartSDK.CLDUWBValueDefinition?
+  public static func == (a: CLDSmartSDK.CLDUWBSetting, b: CLDSmartSDK.CLDUWBSetting) -> Swift.Bool
+}
+public enum CLDCustomSettingsError : Swift.Error, Swift.Equatable, Foundation.LocalizedError {
+  case unsupported(Swift.String)
+  case permissionDenied(code: Swift.Int, message: Swift.String?)
+  case timedOut
+  case disconnected
+  case cancelled
+  case busy
+  case invalidValue(Swift.String)
+  case invalidResponse(Swift.String)
+  case notConfirmed(Swift.String)
+  case server(code: Swift.Int, message: Swift.String?)
+  case transport(Swift.Int)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var errorDescription: Swift.String? {
+    get
+  }
+  #endif
+  public static func == (a: CLDSmartSDK.CLDCustomSettingsError, b: CLDSmartSDK.CLDCustomSettingsError) -> Swift.Bool
+}
+extension CLDSmartSDK.CldSmartEngine {
+  public func getCustomSettingsCapabilities(for device: CLDSmartSDK.CLDDevice, entry: CLDSmartSDK.CLDCustomSettingsEntry) async throws -> CLDSmartSDK.CLDCustomSettingsCapabilities
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func getCustomSettingsCapabilities(for device: CLDSmartSDK.CLDDevice, entry: CLDSmartSDK.CLDCustomSettingsEntry, completion: @escaping (CLDSmartSDK.CLDCustomSettingsCapabilities?, CLDSmartSDK.CLDCustomSettingsError?) -> Swift.Void)
+  #endif
+  public func getMatterSettings(for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities) async throws -> CLDSmartSDK.CLDMatterSettings
+  public func getMatterPairingCode(for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities) async throws -> CLDSmartSDK.CLDMatterPairingCode
+  @_Concurrency.MainActor public func setMatterPairingEnabled(_ enabled: Swift.Bool, for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities) async throws -> CLDSmartSDK.CLDMatterSettings
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func getUWBSettings(for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities) async throws -> [CLDSmartSDK.CLDUWBSettingField : Swift.Result<CLDSmartSDK.CLDUWBSetting, CLDSmartSDK.CLDCustomSettingsError>]
+  #endif
+  @_Concurrency.MainActor public func setUWBSetting(_ update: CLDSmartSDK.CLDUWBSettingUpdate, for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities) async throws -> CLDSmartSDK.CLDUWBSetting
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func getMatterSettings(for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities, completion: @escaping (CLDSmartSDK.CLDMatterSettings?, CLDSmartSDK.CLDCustomSettingsError?) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func getMatterPairingCode(for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities, completion: @escaping (CLDSmartSDK.CLDMatterPairingCode?, CLDSmartSDK.CLDCustomSettingsError?) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func setMatterPairingEnabled(_ enabled: Swift.Bool, for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities, completion: @escaping (CLDSmartSDK.CLDMatterSettings?, CLDSmartSDK.CLDCustomSettingsError?) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func getUWBSettings(for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities, completion: @escaping ([CLDSmartSDK.CLDUWBSettingField : Swift.Result<CLDSmartSDK.CLDUWBSetting, CLDSmartSDK.CLDCustomSettingsError>]?, CLDSmartSDK.CLDCustomSettingsError?) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func setUWBSetting(_ update: CLDSmartSDK.CLDUWBSettingUpdate, for capabilities: CLDSmartSDK.CLDCustomSettingsCapabilities, completion: @escaping (CLDSmartSDK.CLDUWBSetting?, CLDSmartSDK.CLDCustomSettingsError?) -> Swift.Void)
+  #endif
+}
+extension CLDSmartSDK.CLDUWBSettingValue {
+  public var field: CLDSmartSDK.CLDUWBSettingField {
+    get
+  }
+}
+public enum CLDLockSettingField : Swift.String, Swift.CaseIterable {
+  case autoLockEnabled, autoLockDelay
+  case doorAlertEnabled, doorAlertDuration, tamperAlarm, forcedEntryAlarm
+  case facePalm, avoidFaceTime, recognitionSensitivity, childMode
+  case careModeEnabled, careModeDuration
+  case doNotDisturbEnabled, doNotDisturbDays, doNotDisturbStart, doNotDisturbEnd
+  public var property: CLDSmartSDK.CLDIoTModelProperty {
+    get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var identifier: Swift.String? {
+    get
+  }
+  #endif
+  public var isSwitch: Swift.Bool {
+    get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.String)
+  #endif
+  public typealias AllCases = [CLDSmartSDK.CLDLockSettingField]
+  public typealias RawValue = Swift.String
+  nonisolated public static var allCases: [CLDSmartSDK.CLDLockSettingField] {
+    get
+  }
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct CLDLockSettingOption : Swift.Equatable {
+  public let value: Swift.Int
+  public let label: Swift.String
+  public static func == (a: CLDSmartSDK.CLDLockSettingOption, b: CLDSmartSDK.CLDLockSettingOption) -> Swift.Bool
+}
+public struct CLDLockSetting : Swift.Equatable {
+  public let field: CLDSmartSDK.CLDLockSettingField
+  public let value: Swift.Int?
+  public let options: [CLDSmartSDK.CLDLockSettingOption]
+  public let range: Swift.ClosedRange<Swift.Int>?
+  public let step: Swift.Int?
+  public let unit: Swift.String?
+  public let defaultValue: Swift.Int?
+  public let isWritable: Swift.Bool
+  public func accepts(_ value: Swift.Int) -> Swift.Bool
+  public static func == (a: CLDSmartSDK.CLDLockSetting, b: CLDSmartSDK.CLDLockSetting) -> Swift.Bool
+}
+public struct CLDLockSettingsSnapshot {
+  public let supportsLockSettings: Swift.Bool
+  public let properties: [CLDSmartSDK.CLDIoTProperty]
+  public let settings: [CLDSmartSDK.CLDLockSetting]
+  public var showsFaceUnlockSettings: Swift.Bool {
+    get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  public subscript(field: CLDSmartSDK.CLDLockSettingField) -> CLDSmartSDK.CLDLockSetting? {
+    get
+  }
+  #endif
+}
+public enum CLDLockSettingsError : Swift.Error, Swift.Equatable, Foundation.LocalizedError {
+  case invalidDevice
+  case loadRequired
+  case busy
+  case sessionChanged
+  case unsupported(Swift.String)
+  case readOnly(Swift.String)
+  case invalidValue(Swift.String)
+  case invalidResponse(Swift.String)
+  case deviceOffline
+  case timedOut
+  case networkUnavailable
+  case cancelled
+  case notConfirmed(Swift.String)
+  case server(code: Swift.Int, message: Swift.String)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var errorDescription: Swift.String? {
+    get
+  }
+  #endif
+  public static func == (a: CLDSmartSDK.CLDLockSettingsError, b: CLDSmartSDK.CLDLockSettingsError) -> Swift.Bool
+}
+@_hasMissingDesignatedInitializers @_Concurrency.MainActor final public class CLDLockSettings {
+  @_Concurrency.MainActor final public let vid: Swift.String
+  @_Concurrency.MainActor final public var snapshot: CLDSmartSDK.CLDLockSettingsSnapshot? {
+    get
+  }
+  @_Concurrency.MainActor final public var isBusy: Swift.Bool {
+    get
+  }
+  @_Concurrency.MainActor convenience public init(vid: Swift.String)
+  @discardableResult
+  @_Concurrency.MainActor final public func refresh() async throws -> CLDSmartSDK.CLDLockSettingsSnapshot
+  @discardableResult
+  @_Concurrency.MainActor final public func set(_ values: [CLDSmartSDK.CLDLockSettingField : Swift.Int]) async throws -> CLDSmartSDK.CLDLockSettingsSnapshot
+  @objc deinit
+}
+public struct CLDDevicePowerResponse {
+  public let configuration: [Swift.String : Any]
+  public let properties: [CLDSmartSDK.CLDIoTProperty]?
+}
+public enum CLDBatteryLevel : Swift.String {
+  case normal, low, critical, empty, unknown
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.String)
+  #endif
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public enum CLDChargingState : Swift.Int {
+  case charging, discharging, full, low, abnormal, unknown, chargingHidden
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.Int)
+  #endif
+  public typealias RawValue = Swift.Int
+  public var rawValue: Swift.Int {
+    get
+  }
+}
+public enum CLDPowerMode : Swift.String {
+  case saving, standard, secure, custom
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.String)
+  #endif
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct CLDPowerSnapshot {
+  public let isConfigured: Swift.Bool
+  public let percentage: Swift.Int?
+  public let level: CLDSmartSDK.CLDBatteryLevel
+  public let charging: CLDSmartSDK.CLDChargingState
+  public let hasBattery: Swift.Bool
+  public let capacity: Swift.Int?
+  public let cycles: Swift.Int?
+  public let bindingDate: Foundation.Date?
+  public let activationDate: Foundation.Date?
+  public let mode: CLDSmartSDK.CLDPowerMode?
+  public let recordTime: Swift.Int?
+  public let interval: Swift.Int?
+  public let fixedRecordTime: Swift.Bool
+}
+public enum CLDDevicePowerRefreshError : Swift.Error, Swift.Equatable, Foundation.LocalizedError {
+  case invalidMode(Swift.String)
+  case emptyVID
+  case refreshInProgress
+  case sessionChanged
+  case requestFailed(api: CLDSmartSDK.NetworkAPI, code: Swift.Int?, message: Swift.String?)
+  case invalidResponse(api: CLDSmartSDK.NetworkAPI)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var errorDescription: Swift.String? {
+    get
+  }
+  #endif
+  public static func == (a: CLDSmartSDK.CLDDevicePowerRefreshError, b: CLDSmartSDK.CLDDevicePowerRefreshError) -> Swift.Bool
+}
+@_hasMissingDesignatedInitializers @_Concurrency.MainActor final public class CLDDevicePowerManagement {
+  @_Concurrency.MainActor final public let vid: Swift.String
+  @_Concurrency.MainActor final public var isRefreshing: Swift.Bool {
+    get
+  }
+  @_Concurrency.MainActor convenience public init(vid: Swift.String)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_Concurrency.MainActor final public func refresh(completion: @escaping (Swift.Result<CLDSmartSDK.CLDDevicePowerResponse, CLDSmartSDK.CLDDevicePowerRefreshError>) -> Swift.Void)
+  #endif
+  @_Concurrency.MainActor final public func refreshSnapshot() async throws -> CLDSmartSDK.CLDPowerSnapshot
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_Concurrency.MainActor final public func setMode(_ mode: CLDSmartSDK.CLDPowerMode, recordTime: Swift.Int? = nil, interval: Swift.Int? = nil) async throws
+  #endif
+  @objc deinit
+}
+public enum CLDOTAConfiguredTime {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func seconds(value: Swift.Int?, unit: Swift.String?) -> Swift.Int?
+  #endif
+}
+public enum CLDWiFiOTATarget : Swift.Equatable {
+  case firmware
+  case package(Swift.Int)
+  case all
+  public func verification(of info: CLDSmartSDK.CLDDeviceInfo, atDeadline: Swift.Bool = false) -> CLDSmartSDK.CLDWiFiOTAVerification
+  public static func == (a: CLDSmartSDK.CLDWiFiOTATarget, b: CLDSmartSDK.CLDWiFiOTATarget) -> Swift.Bool
+}
+public enum CLDWiFiOTAVerification : Swift.Equatable {
+  case complete
+  case pending
+  case unknown(Swift.String)
+  public static func == (a: CLDSmartSDK.CLDWiFiOTAVerification, b: CLDSmartSDK.CLDWiFiOTAVerification) -> Swift.Bool
+}
 @objc @objcMembers public class CLDUDPDevice : ObjectiveC.NSObject {
   @objc public var mac: Swift.String
   @objc public var pairingCode: Swift.String
@@ -680,10 +1138,31 @@ public enum CLDWiFiOTAUpgradeStatus : Swift.Int {
   case requestFailed
   case downloadFailed
   case upgradeFailed
+  case accepted
   #if compiler(>=5.3) && $NonescapableTypes
   public init?(rawValue: Swift.Int)
   #endif
   public typealias RawValue = Swift.Int
+  public var rawValue: Swift.Int {
+    get
+  }
+}
+public enum CLDAutoCalibrationType : Swift.Int, Swift.Codable, Swift.CaseIterable {
+  case notRequired
+  case withLatch
+  case withoutLatch
+  case tf100ThreeStep
+  public static var tf100: CLDSmartSDK.CLDAutoCalibrationType {
+    get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.Int)
+  #endif
+  public typealias AllCases = [CLDSmartSDK.CLDAutoCalibrationType]
+  public typealias RawValue = Swift.Int
+  nonisolated public static var allCases: [CLDSmartSDK.CLDAutoCalibrationType] {
+    get
+  }
   public var rawValue: Swift.Int {
     get
   }
@@ -718,6 +1197,7 @@ public enum CLDIoTModelProperty : Swift.String {
   case volume
   case chargeStatus
   case battery
+  case batteryInfo
   case pictureFlip
   case nightVision
   case lightStatus
@@ -739,6 +1219,14 @@ public enum CLDIoTModelProperty : Swift.String {
   case lightState
   case autoReply
   case careMode
+  case doorAlert
+  case tamperSwitch
+  case forceOpenSwitch
+  case facePalm
+  case avoidFaceTime
+  case recognitionSensitivity
+  case childMode
+  case doNotDisturb
   case dormantEnabled
   case dormantTime
   case packageInspection
@@ -749,6 +1237,13 @@ public enum CLDIoTModelProperty : Swift.String {
   case language
   case fixRectime
   case utcOffset
+  case matter
+  case matterPairingCode
+  case uwbApproachDirection
+  case uwbUnlockDistance
+  case uwbSensingTime
+  case uwbWakeDistance
+  case uwbBlindAssist
   #if compiler(>=5.3) && $NonescapableTypes
   public init?(rawValue: Swift.String)
   #endif
@@ -803,6 +1298,10 @@ public struct CLDEvent : Swift.Codable {
   public let message_type: Swift.String?
   public let face_id: Swift.String?
   public let face_note: Swift.String?
+  public let is_goto_close_alert: Swift.Int?
+  public var supportsCloseAlert: Swift.Bool {
+    get
+  }
   public func encode(to encoder: any Swift.Encoder) throws
   public init(from decoder: any Swift.Decoder) throws
 }
@@ -1020,6 +1519,23 @@ public struct CLDBannerConfig : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws
   public init(from decoder: any Swift.Decoder) throws
 }
+public enum CLDLockStatus : Swift.Int, Swift.Codable {
+  case unknown
+  case locked
+  case unlocked
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.Int)
+  #endif
+  public typealias RawValue = Swift.Int
+  public var rawValue: Swift.Int {
+    get
+  }
+}
+@propertyWrapper public struct CLDB1LockStatusField : Swift.Codable {
+  public let wrappedValue: Swift.Int?
+  public init(from decoder: any Swift.Decoder) throws
+  public func encode(to encoder: any Swift.Encoder) throws
+}
 public struct CLDDevice : Swift.Codable {
   public let id: Swift.Int
   public let vid: Swift.String
@@ -1060,8 +1576,15 @@ public struct CLDDevice : Swift.Codable {
   public let match_num: Swift.Int
   public let bt_config: CLDSmartSDK.CLDBLEConfig
   public let input_bt_config: CLDSmartSDK.CLDBLEConfig?
+  public let auto_calibration_type: Swift.Int?
+  public let calibration_type: Swift.Int?
   public let dormant: CLDSmartSDK.CLDDeviceDormant?
   public let is_unlock: Swift.Int?
+  #if compiler(>=5.3) && $NonescapableTypes
+  @CLDSmartSDK.CLDB1LockStatusField public var lock_status: Swift.Int? {
+    get
+  }
+  #endif
   public let is_support_bt_wifi: Swift.Int?
   public let change_wifi_info: CLDSmartSDK.CLDChangeWifiInfo?
   public let function_setting: CLDSmartSDK.CLDFunctionSettingInfo?
@@ -1069,8 +1592,29 @@ public struct CLDDevice : Swift.Codable {
   public var whRatio: CoreFoundation.CGFloat {
     get
   }
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var autoCalibrationType: CLDSmartSDK.CLDAutoCalibrationType? {
+    get
+  }
+  #endif
+  public var lockStatus: CLDSmartSDK.CLDLockStatus {
+    get
+  }
+  public var supportsLockStatus: Swift.Bool {
+    get
+  }
+  public var supportsBLELockStatus: Swift.Bool {
+    get
+  }
   public func encode(to encoder: any Swift.Encoder) throws
   public init(from decoder: any Swift.Decoder) throws
+}
+public struct CLDWiFiOTAPackage : Swift.Codable {
+  public let pk_type: Swift.Int?
+  public let can_update: Swift.Int?
+  public let upgrade_status: Swift.Int?
+  public init(from decoder: any Swift.Decoder) throws
+  public func encode(to encoder: any Swift.Encoder) throws
 }
 public struct CLDDeviceInfo : Swift.Codable {
   public let vid: Swift.String
@@ -1083,6 +1627,16 @@ public struct CLDDeviceInfo : Swift.Codable {
   public let latest_version_desc: Swift.String
   public let latest_version: Swift.String
   public let can_update: Swift.Int
+  public let reportedCanUpdate: Swift.Int?
+  public let is_multi_pkg_ota: Swift.Bool
+  public let packages: [CLDSmartSDK.CLDWiFiOTAPackage]?
+  public let ota_timeout: Swift.Int?
+  public let txt_download_suc_content: Swift.Int?
+  public let ota_timeout_unit: Swift.String?
+  public let txt_download_suc_content_unit: Swift.String?
+  public let ota_result: Swift.Int?
+  public let upgrade_status: Swift.Int?
+  public let step: Swift.Int?
   public let mac: Swift.String
   public let wifi: Swift.String
   public let rssi: Swift.String
@@ -1091,8 +1645,8 @@ public struct CLDDeviceInfo : Swift.Codable {
   public let homekit_sn: Swift.String
   public let homekit_version: Swift.String
   public let change_wifi_info: CLDSmartSDK.CLDChangeWifiInfo?
-  public func encode(to encoder: any Swift.Encoder) throws
   public init(from decoder: any Swift.Decoder) throws
+  public func encode(to encoder: any Swift.Encoder) throws
 }
 public enum CLDDeviceKeyType : Swift.Int, Swift.Codable {
   case fingerprint, password, card, face, palm_venous
@@ -1180,10 +1734,21 @@ public struct CLDProduct : Swift.Codable {
   public let desc: Swift.String?
   public let need_admin: Swift.Int
   public let question_url: Swift.String
-  public let install_url: Swift.String
+  public var install_url: Swift.String {
+    get
+  }
   public let show_recalibration: Swift.Int
   public let bt_config: CLDSmartSDK.CLDBLEConfig
   public let webs: [Swift.String]?
+  public let is_support_skip_wifi: Swift.Int?
+  public let input_bt_config: CLDSmartSDK.CLDBLEConfig?
+  public let auto_calibration_type: Swift.Int?
+  public let calibration_type: Swift.Int?
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var autoCalibrationType: CLDSmartSDK.CLDAutoCalibrationType? {
+    get
+  }
+  #endif
   public func encode(to encoder: any Swift.Encoder) throws
   public init(from decoder: any Swift.Decoder) throws
 }
@@ -1194,6 +1759,7 @@ public struct CLDBLEConfig : Swift.Codable {
   public let write_uuid: Swift.String
   public let service_id: Swift.String
   public let sync_code: Swift.String
+  public let vlink_version: Swift.Int?
   public let `protocol`: Swift.Int
   public func encode(to encoder: any Swift.Encoder) throws
   public init(from decoder: any Swift.Decoder) throws
@@ -1480,6 +2046,23 @@ extension Foundation.Data {
   }
   #endif
 }
+public enum CLDBLELockStatusError : Foundation.LocalizedError {
+  case unsupportedDevice
+  case bluetoothNotReady
+  case notifyNotReady
+  case deviceMismatch
+  case connectionChanged
+  case busy
+  case timeout
+  case invalidResponse
+  case reportRejected(code: Swift.Int, message: Swift.String?)
+  case reportFailed(CLDSmartSDK.NetworkError)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var errorDescription: Swift.String? {
+    get
+  }
+  #endif
+}
 extension CLDSmartSDK.CldSmartEngine {
   public var bleIsConnected: Swift.Bool {
     get
@@ -1526,6 +2109,12 @@ extension CLDSmartSDK.CldSmartEngine {
   #endif
   public func connectBLE(device: CLDSmartSDK.CLDDevice, timeout: Foundation.TimeInterval = 20) async -> Swift.Bool
   #if compiler(>=5.3) && $NonescapableTypes
+  public func fetchBLELockStatus(device: CLDSmartSDK.CLDDevice, completion: @escaping (Swift.Result<CLDSmartSDK.CLDLockStatus, CLDSmartSDK.CLDBLELockStatusError>) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func syncBLELockBattery(device: CLDSmartSDK.CLDDevice, completion: @escaping (Swift.Result<Swift.Void, CLDSmartSDK.CLDBLELockStatusError>) -> Swift.Void)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
   public func sendBLE(command: VLink.APBLEVLinkCommandType, data: Foundation.Data? = nil, seq: Swift.UInt16 = UInt16(arc4random_uniform(UInt32(powl(2, 10)) - 1)), timeout: Foundation.TimeInterval = 5, completion: VLink.APBLECommandResponseBlock?)
   #endif
   #if compiler(>=5.3) && $NonescapableTypes
@@ -1535,6 +2124,136 @@ extension CLDSmartSDK.CldSmartEngine {
   public func sendBLEEntity(command: VLink.APBLEVLinkCommandType, dataObject: VLink.APBLEParameter? = nil, seq: Swift.UInt16 = UInt16(arc4random_uniform(UInt32(powl(2, 10)) - 1)), timeout: Foundation.TimeInterval = 5, completion: VLink.APBLECommandResponseBlock?)
   #endif
   public func bindBLEDeviceViaPidDn(device: VLink.APBLEDevice, product: CLDSmartSDK.CLDProduct, timeout: Foundation.TimeInterval = 10, completion: @escaping CLDSmartSDK.CLDBoolBlock)
+}
+public enum CLDCustomProvisioningStage : Swift.Equatable {
+  case scanning
+  case configuringWiFi
+  case checkingDevice
+  case waitingForActivation
+  case readingBluetoothBindingInfo
+  case reportingBinding
+  case confirmingBinding
+  public static func == (a: CLDSmartSDK.CLDCustomProvisioningStage, b: CLDSmartSDK.CLDCustomProvisioningStage) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public enum CLDCustomProvisioningError : Swift.Error, Swift.Equatable {
+  case invalidParameter
+  case networkUnavailable
+  case bluetoothUnavailable
+  case bluetoothDisconnected
+  case busy
+  case cancelled
+  case timeout(CLDSmartSDK.CLDCustomProvisioningStage)
+  case invalidQRCode
+  case qrDecryptFailed
+  case checkFailed(code: Swift.Int, message: Swift.String?)
+  case productNotFound(Swift.Int)
+  case alreadyBound(code: Swift.Int, message: Swift.String?, vid: Swift.String?)
+  case regionMismatch(code: Swift.Int, message: Swift.String?)
+  case invalidBluetoothResponse(command: Swift.UInt)
+  case deviceMismatch
+  case lowPower
+  case invalidWiFiCredentials
+  case bindingFailed(code: Swift.Int, message: Swift.String?)
+  case deviceRejected(command: Swift.UInt, code: Swift.Int)
+  public static func == (a: CLDSmartSDK.CLDCustomProvisioningError, b: CLDSmartSDK.CLDCustomProvisioningError) -> Swift.Bool
+}
+public struct CLDCustomScanResult {
+  public let device: VLink.APBLEDevice
+  public let product: CLDSmartSDK.CLDProduct
+  public var productName: Swift.String {
+    get
+  }
+  public var mac: Swift.String {
+    get
+  }
+  public var displayName: Swift.String {
+    get
+  }
+}
+public struct CLDCustomDeviceQRCode : Swift.Equatable {
+  public let productID: Swift.String
+  public let deviceName: Swift.String
+  public static func == (a: CLDSmartSDK.CLDCustomDeviceQRCode, b: CLDSmartSDK.CLDCustomDeviceQRCode) -> Swift.Bool
+}
+public struct CLDCustomPairingCheckResult : Swift.Equatable {
+  public let code: Swift.Int
+  public let message: Swift.String
+  public let resultCode: Swift.Int?
+  public let productID: Swift.Int?
+  public let qrCode: CLDSmartSDK.CLDCustomDeviceQRCode?
+  public var isAccepted: Swift.Bool {
+    get
+  }
+  public static func == (a: CLDSmartSDK.CLDCustomPairingCheckResult, b: CLDSmartSDK.CLDCustomPairingCheckResult) -> Swift.Bool
+}
+public struct CLDCustomBindingResult : Swift.Equatable {
+  public let vid: Swift.String
+  public let deviceID: Swift.Int
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var reportedDeviceID: Swift.Int? {
+    get
+  }
+  #endif
+  public let code: Swift.Int
+  public var isWiFiConnected: Swift.Bool {
+    get
+  }
+  public static func == (a: CLDSmartSDK.CLDCustomBindingResult, b: CLDSmartSDK.CLDCustomBindingResult) -> Swift.Bool
+}
+public enum CLDCustomScanEvent {
+  case found(CLDSmartSDK.CLDCustomScanResult)
+  case finished(CLDSmartSDK.CLDCustomProvisioningError)
+}
+extension CLDSmartSDK.CldSmartEngine {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func getProvisioningProducts(productID: Swift.Int? = nil, completion: @escaping (Swift.Result<[CLDSmartSDK.CLDProduct], CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void)
+  #endif
+  @discardableResult
+  public func startCustomBLEScan(products: [CLDSmartSDK.CLDProduct], timeout: Foundation.TimeInterval = 30, onEvent: @escaping (CLDSmartSDK.CLDCustomScanEvent) -> Swift.Void) -> Foundation.UUID
+  public func cancelCustomBLEScan(taskID: Foundation.UUID)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func decryptCustomQRCode(_ payload: Swift.String, secret: Swift.String? = nil) -> Swift.Result<CLDSmartSDK.CLDCustomDeviceQRCode, CLDSmartSDK.CLDCustomProvisioningError>
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func validateDeviceLabel(_ payload: Swift.String, completion: @escaping (Swift.Result<CLDSmartSDK.CLDCustomPairingCheckResult, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func validateFactoryPairingCode(_ code: Swift.String, completion: @escaping (Swift.Result<CLDSmartSDK.CLDCustomPairingCheckResult, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func checkCustomQRCode(_ qrCode: CLDSmartSDK.CLDCustomDeviceQRCode, completion: @escaping (Swift.Result<CLDSmartSDK.CLDProduct, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func checkCustomPairingCode(_ pairingCode: Swift.String, completion: @escaping (Swift.Result<CLDSmartSDK.CLDProduct, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  public func cancelCustomPairingCheck(taskID: Foundation.UUID)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func waitForCustomPairing(candidate: CLDSmartSDK.CLDCustomScanResult, timeout: Foundation.TimeInterval? = nil, completion: @escaping (Swift.Result<Swift.Void, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  public func cancelCustomPairing(taskID: Foundation.UUID)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func bindCustomDeviceWithWiFi(candidate: CLDSmartSDK.CLDCustomScanResult, ssid: Swift.String, password: Swift.String? = nil, timeout: Foundation.TimeInterval = 120, completion: @escaping (Swift.Result<Swift.String, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  public func cancelCustomWiFiBinding(taskID: Foundation.UUID)
+  public func canSkipWiFi(for candidate: CLDSmartSDK.CLDCustomScanResult) -> Swift.Bool
+  #if compiler(>=5.3) && $NonescapableTypes
+  @discardableResult
+  public func bindCustomDeviceSkippingWiFi(candidate: CLDSmartSDK.CLDCustomScanResult, identity: CLDSmartSDK.CLDCustomDeviceQRCode? = nil, onStage: @escaping (CLDSmartSDK.CLDCustomProvisioningStage) -> Swift.Void = { _ in }, completion: @escaping (Swift.Result<CLDSmartSDK.CLDCustomBindingResult, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void) -> Foundation.UUID
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func retryCustomSkipWiFi(taskID: Foundation.UUID, onStage: @escaping (CLDSmartSDK.CLDCustomProvisioningStage) -> Swift.Void = { _ in }, completion: @escaping (Swift.Result<CLDSmartSDK.CLDCustomBindingResult, CLDSmartSDK.CLDCustomProvisioningError>) -> Swift.Void)
+  #endif
+  public func cancelCustomSkipWiFi(taskID: Foundation.UUID)
 }
 extension Foundation.NSNotification.Name {
   public static let CldSmartOnBleDidSynchronizeStatus: Foundation.Notification.Name
@@ -1663,7 +2382,14 @@ public struct HOTP {
   public func generate(counter: Swift.UInt64) -> Swift.String?
   #endif
 }
+@_hasMissingDesignatedInitializers final public class CLDLockStatusObservation {
+  final public func cancel()
+  @objc deinit
+}
 extension CLDSmartSDK.CldSmartEngine {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func observeLockStatus(vid: Swift.String? = nil, onConnected: (() -> Swift.Void)? = nil, completion: @escaping (_ vid: Swift.String, _ status: CLDSmartSDK.CLDLockStatus) -> Swift.Void) -> CLDSmartSDK.CLDLockStatusObservation
+  #endif
   public func addEventCallBack(completion: @escaping (CLDSmartSDK.MQTTCoreMessage) -> Swift.Void)
   public func cancelEventCallBack()
   public func addQrcodeMatchCallback(completion: @escaping (CLDSmartSDK.MQTTCoreMessage) -> Swift.Void)
@@ -1876,6 +2602,10 @@ public enum NetworkMethod : Swift.String {
   case deviceLogUpload
   case createUploadURL
   case submitFeedback
+  case getDeviceSettingsConfiguration
+  case checkQRCodeDevice
+  case checkFactoryPairingCode
+  case directConnDevice
   #if compiler(>=5.3) && $NonescapableTypes
   public init?(rawValue: Swift.Int)
   #endif
@@ -1954,6 +2684,8 @@ extension CLDSmartSDK.CLDLockCalibrationManualMode : Swift.Hashable {}
 extension CLDSmartSDK.CLDLockCalibrationDoorSensorOption : Swift.Hashable {}
 extension CLDSmartSDK.CLDLockCalibrationStage : Swift.Hashable {}
 extension CLDSmartSDK.CLDLockCalibrationStage : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDTF100AutoCalibrationStage : Swift.Hashable {}
+extension CLDSmartSDK.CLDTF100AutoCalibrationStage : Swift.RawRepresentable {}
 extension CLDSmartSDK.CldServerCode : Swift.Equatable {}
 extension CLDSmartSDK.CldServerCode : Swift.Hashable {}
 extension CLDSmartSDK.CldServerCode : Swift.RawRepresentable {}
@@ -1980,12 +2712,33 @@ extension CLDSmartSDK.CLDFeedbackQuota : Swift.Hashable {}
 extension CLDSmartSDK.CLDFeedbackQuota : Swift.RawRepresentable {}
 extension CLDSmartSDK.CLDFeedbackStage : Swift.Equatable {}
 extension CLDSmartSDK.CLDFeedbackStage : Swift.Hashable {}
+extension CLDSmartSDK.CLDCustomSettingsEntry : Swift.Equatable {}
+extension CLDSmartSDK.CLDCustomSettingsEntry : Swift.Hashable {}
+extension CLDSmartSDK.CLDCustomSettingsComponent : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDUWBSettingField : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDLockSettingField : Swift.Equatable {}
+extension CLDSmartSDK.CLDLockSettingField : Swift.Hashable {}
+extension CLDSmartSDK.CLDLockSettingField : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDLockSettings : Swift.Sendable {}
+extension CLDSmartSDK.CLDBatteryLevel : Swift.Equatable {}
+extension CLDSmartSDK.CLDBatteryLevel : Swift.Hashable {}
+extension CLDSmartSDK.CLDBatteryLevel : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDChargingState : Swift.Equatable {}
+extension CLDSmartSDK.CLDChargingState : Swift.Hashable {}
+extension CLDSmartSDK.CLDChargingState : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDPowerMode : Swift.Equatable {}
+extension CLDSmartSDK.CLDPowerMode : Swift.Hashable {}
+extension CLDSmartSDK.CLDPowerMode : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDDevicePowerManagement : Swift.Sendable {}
 extension CLDSmartSDK.MediaCoreStreamRate : Swift.Equatable {}
 extension CLDSmartSDK.MediaCoreStreamRate : Swift.Hashable {}
 extension CLDSmartSDK.MediaCoreStreamRate : Swift.RawRepresentable {}
 extension CLDSmartSDK.CLDWiFiOTAUpgradeStatus : Swift.Equatable {}
 extension CLDSmartSDK.CLDWiFiOTAUpgradeStatus : Swift.Hashable {}
 extension CLDSmartSDK.CLDWiFiOTAUpgradeStatus : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDAutoCalibrationType : Swift.Equatable {}
+extension CLDSmartSDK.CLDAutoCalibrationType : Swift.Hashable {}
+extension CLDSmartSDK.CLDAutoCalibrationType : Swift.RawRepresentable {}
 extension CLDSmartSDK.CLDIoTModelAction : Swift.Equatable {}
 extension CLDSmartSDK.CLDIoTModelAction : Swift.Hashable {}
 extension CLDSmartSDK.CLDIoTModelAction : Swift.RawRepresentable {}
@@ -2001,6 +2754,9 @@ extension CLDSmartSDK.CLDVoiceAssistant : Swift.RawRepresentable {}
 extension CLDSmartSDK.CLDLoginMode : Swift.Equatable {}
 extension CLDSmartSDK.CLDLoginMode : Swift.Hashable {}
 extension CLDSmartSDK.CLDLoginMode : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDLockStatus : Swift.Equatable {}
+extension CLDSmartSDK.CLDLockStatus : Swift.Hashable {}
+extension CLDSmartSDK.CLDLockStatus : Swift.RawRepresentable {}
 extension CLDSmartSDK.CLDDeviceKeyType : Swift.Equatable {}
 extension CLDSmartSDK.CLDDeviceKeyType : Swift.Hashable {}
 extension CLDSmartSDK.CLDDeviceKeyType : Swift.RawRepresentable {}
@@ -2025,6 +2781,7 @@ extension CLDSmartSDK.CLDInputKeyState : Swift.RawRepresentable {}
 extension CLDSmartSDK.CLDInputKeyType : Swift.Equatable {}
 extension CLDSmartSDK.CLDInputKeyType : Swift.Hashable {}
 extension CLDSmartSDK.CLDInputKeyType : Swift.RawRepresentable {}
+extension CLDSmartSDK.CLDCustomProvisioningStage : Swift.Hashable {}
 extension CLDSmartSDK.CLDBLEStatusSyncUpdateKind : Swift.Equatable {}
 extension CLDSmartSDK.CLDBLEStatusSyncUpdateKind : Swift.Hashable {}
 extension CLDSmartSDK.CLDBLEStatusSyncUpdateKind : Swift.RawRepresentable {}

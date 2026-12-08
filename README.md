@@ -2,11 +2,23 @@
 
 CLDSmartSDK iOS SDK 提供账号认证、设备绑定、蓝牙通信、IoT 控制、消息推送和音视频能力。
 
-- 当前版本：`1.4.26`
+- 当前版本：`1.4.27`
 - 最低系统：iOS 13.0
 - Swift：5.9 或更高版本
 - 分发形式：静态 XCFramework
 - 完整接口文档：[CLDSmartSDK 开发文档](https://wvue9d885o0.feishu.cn/wiki/FKAcwoh0TibL0Sk99nfcgD2gn8f)
+
+### 1.4.27
+
+- 版本 `1.4.27 / Build 31`，发布日期：2026-12-08。
+- 更新 VLink 蓝牙库，新增 `0x9004` 跳过 Wi-Fi 直连绑定信息命令，补充 TF100、TF100U、TS100 型号。
+- 新增 Matter 与 UWB 设置：`getCustomSettingsCapabilities(for:entry:)` 判定入口，`getMatterSettings(for:)`、`setMatterPairingEnabled(_:for:)`、`getMatterPairingCode(for:)` 读写配网广播与配对码，`uwbFields`、`canWriteMatter`、`writableUWBFields` 控制显示与编辑。
+- 新增 TF100 蓝牙配网与跳过 Wi-Fi：`startCustomBLEScan(products:timeout:onEvent:)`、`waitForCustomPairing(candidate:timeout:completion:)`、`bindCustomDeviceWithWiFi(candidate:ssid:password:timeout:completion:)`、`bindCustomDeviceSkippingWiFi(candidate:identity:onStage:completion:)`，配合 `canSkipWiFi(for:)`、`retryCustomSkipWiFi`、`cancelCustomSkipWiFi` 支持 C12 直绑。
+- 新增 `CLDTF100AutoCalibrationSession` 三步自动校准，支持 `autoCalibrationType` 为 `.tf100ThreeStep` 的设备在 BLE 连接下完成校准并同步云端。
+- 新增 `CLDLockStatusObservation` 门锁状态同步：`observeLockStatus(vid:onConnected:)` 合并 B1 `lock_status` 与 MQTT `dl_s`，按设备回调 `.locked` / `.unlocked` / `.unknown`。
+- 新增 `CLDLockSettings` 门锁专业设置，支持自动落锁、关爱模式、门未关提醒、勿扰计划等属性读写；通知支持 `is_goto_close_alert` 跳转关闭告警。
+- 新增 `CLDDevicePowerManagement` 电池健康与电源管理，`refreshSnapshot()` 返回电量档位、充电状态、健康值和电池模式。
+- Wi-Fi OTA 支持后台配置的 `ota_timeout` / `ota_timeout_unit` 超时，无法取得有效值时默认 600 秒。
 
 ### 1.4.26
 
@@ -60,7 +72,7 @@ target 'YourApp' do
 
   pod 'CLDSmartSDK_iOS',
       :git => 'https://github.com/Sanchain/CLDSmartSDK_iOS.git',
-      :tag => '1.4.26'
+      :tag => '1.4.27'
 end
 ```
 

@@ -98,9 +98,9 @@ typedef NS_ENUM(NSInteger, APBLEDeviceMatchType) {
     APBLEDeviceMatchTypeC630D = 76,
     APBLEDeviceMatchTypeDoorBellDuo = 81,
     APBLEDeviceMatchTypeB312US3L = 84, //B312US三语版    
-    APBLEDeviceMatchTypeTF100U = 97, // BenQ P2
-    APBLEDeviceMatchTypeTF100 = 98, // BenQ P2a
-    APBLEDeviceMatchTypeTS100 = 106, // BenQ P1 带视频
+    APBLEDeviceMatchTypeTF100U = 97, // TF100 P2
+    APBLEDeviceMatchTypeTF100 = 98, // TF100 P2a
+    APBLEDeviceMatchTypeTS100 = 106, // TF100 P1 带视频
     APBLEDeviceMatchTypeD288 = 999999,
 };
 
@@ -170,6 +170,7 @@ typedef NS_ENUM(NSUInteger, APBLEVLinkCommandType) {
     APBLEVLinkCommandType_NetConfig = 0x9001,           ///< 配网
     APBLEVLinkCommandType_CheckActivate = 0x9002,       ///< 配网激活状态
     APBLEVLinkCommandType_GetPidDn = 0x9003,           ///< 获取设备PID&DN信息
+    APBLEVLinkCommandType_GetSkipWiFiBindInfo = 0x9004, ///< 跳过 Wi-Fi 绑定：获取 PID、DN、蓝牙 MAC 和密钥
     APBLEVLinkCommandType_NetDiagnostic = 0x9010,       ///< 网络诊断
     APBLEVLinkCommandType_ReportActivate = 0x9011,      ///< 激活配网上报
     APBLEVLinkCommandType_SyncBindStatus = 0x9012,       ///< 配对结果回复

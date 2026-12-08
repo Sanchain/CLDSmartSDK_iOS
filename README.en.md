@@ -2,11 +2,23 @@
 
 CLDSmartSDK for iOS provides account authentication, device binding, Bluetooth communication, IoT control, push messaging, and audio/video capabilities.
 
-- Current version: `1.4.26`
+- Current version: `1.4.27`
 - Minimum deployment target: iOS 13.0
 - Swift: 5.9 or later
 - Distribution: static XCFramework
 - Full API documentation: [CLDSmartSDK Developer Documentation](https://wvue9d885o0.feishu.cn/wiki/FKAcwoh0TibL0Sk99nfcgD2gn8f)
+
+### 1.4.27
+
+- Version `1.4.27 / Build 31`, released on 2026-12-08.
+- Updated the VLink Bluetooth library with the `0x9004` skip-Wi-Fi binding information command and added the TF100, TF100U, and TS100 models.
+- Added Matter and UWB settings: `getCustomSettingsCapabilities(for:entry:)` discovers entry points; `getMatterSettings(for:)`, `setMatterPairingEnabled(_:for:)`, and `getMatterPairingCode(for:)` read and write the commissioning broadcast and pairing code; `uwbFields`, `canWriteMatter`, and `writableUWBFields` control display and editing.
+- Added TF100 Bluetooth provisioning and skip-Wi-Fi: `startCustomBLEScan(products:timeout:onEvent:)`, `waitForCustomPairing(candidate:timeout:completion:)`, `bindCustomDeviceWithWiFi(candidate:ssid:password:timeout:completion:)`, and `bindCustomDeviceSkippingWiFi(candidate:identity:onStage:completion:)`, with `canSkipWiFi(for:)`, `retryCustomSkipWiFi`, and `cancelCustomSkipWiFi` supporting C12 direct binding.
+- Added `CLDTF100AutoCalibrationSession` three-step automatic calibration for devices whose `autoCalibrationType` is `.tf100ThreeStep`, completing calibration over BLE and syncing the result to the cloud.
+- Added `CLDLockStatusObservation` lock status synchronization: `observeLockStatus(vid:onConnected:)` merges B1 `lock_status` with MQTT `dl_s` and reports `.locked` / `.unlocked` / `.unknown` per device.
+- Added `CLDLockSettings` professional lock settings for auto lock, care mode, door-open alert, and do-not-disturb schedules; notifications with `is_goto_close_alert` can open the close-alert screen.
+- Added `CLDDevicePowerManagement` battery health and power management; `refreshSnapshot()` returns the battery level, charging state, health value, and battery mode.
+- Wi-Fi OTA now honors the backend-configured `ota_timeout` and `ota_timeout_unit`, defaulting to 600 seconds when no valid value is available.
 
 ### 1.4.26
 
@@ -60,7 +72,7 @@ target 'YourApp' do
 
   pod 'CLDSmartSDK_iOS',
       :git => 'https://github.com/Sanchain/CLDSmartSDK_iOS.git',
-      :tag => '1.4.26'
+      :tag => '1.4.27'
 end
 ```
 
